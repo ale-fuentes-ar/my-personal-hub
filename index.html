@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Personal Hub (GitHub Pages)</title>
+  <!-- PapaParse library to safely parse Google Sheets CSVs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; max-width: 1050px; margin: auto; }
+    .nav-tabs { display: flex; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab-btn { background: #1e293b; color: #94a3b8; border: 1px solid #334155; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    .tab-btn:hover { color: #f8fafc; border-color: #475569; }
+    .tab-btn.active { background: #0284c7; color: white; border-color: #0284c7; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    h1 { font-size: 1.5rem; margin: 0; }
+    .status-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+    .controls { display: flex; gap: 12px; margin-bottom: 20px; }
+    input, select { padding: 10px; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: white; font-size: 14px; }
+    input { flex: 1; }
+    select { min-width: 160px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid #334155; }
+    th { background: #334155; font-size: 13px; text-transform: uppercase; }
+    a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 12px; font-size: 12px; background: #0284c7; }
+    .tag-container { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+    .tag-badge { padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #334155; color: #e2e8f0; border: 1px solid #475569; }
+  </style>
+</head>
+<body>
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('AI_Chats', this)">AI Chats</button>
+    <button class="tab-btn" onclick="switchTab('Trading', this)">Trading</button>
+    <button class="tab-btn" onclick="switchTab('Investments', this)">Investments</button>
+    <button class="tab-btn" onclick="switchTab('Projects', this)">Projects</button>
+  </div>
+
+  <div class="header">
+    <h1 id="pageTitle">AI Chats Directory</h1>
+    <span class="status-pill">Static Frontend • GitHub Pages</span>
+  </div>
+
+  <div class="controls">
+    <input type="text" id="searchInput" placeholder="Search by tags, details, or notes..." onkeyup="filterRecords()">
+    <select id="categoryFilter" onchange="filterRecords()">
+      <option value="">All Categories</option>
+    </select>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th id="th1">Date</th>
+        <th id="th2">Platform</th>
+        <th id="th3">Account</th>
+        <th id="th4">Topic & Notes</th>
+        <th id="th5">Link</th>
+      </tr>
+    </thead>
+    <tbody id="tableBody">
+      <tr><td colspan="5">Loading CSV data...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    // PASTE YOUR 4 GOOGLE SHEETS CSV LINKS HERE:
+    const csvUrls = {
+      AI_Chats: 'PASTE_AI_CHATS_CSV_URL_HERE',
+      Trading: 'PASTE_TRADING_CSV_URL_HERE',
+      Investments: 'PASTE_INVESTMENTS_CSV_URL_HERE',
+      Projects: 'PASTE_PROJECTS_CSV_URL_HERE'
+    };
+
+    let currentSheet = 'AI_Chats';
+    let allRecords = [];
+
+    const tabConfig = {
+      AI_Chats: { title: 'AI Chats Directory', headers: ['Date', 'Platform', 'Account', 'Topics & Notes', 'Link'], linkText: 'Open chat ↗' },
+      Trading: { title: 'Trading Journal & Setups', headers: ['Date', 'Market', 'Setup', 'Tags & Notes', 'Chart'], linkText: 'View chart ↗' },
+      Investments: { title: 'Investments & Portfolio Notes', headers: ['Date', 'Asset', 'Type', 'Tags & Notes', 'Link'], linkText: 'Open link ↗' },
+      Projects: { title: 'Projects & Code Repositories', headers: ['Date', 'Stack', 'Status', 'Tags & Notes', 'Repo'], linkText: 'Open repo ↗' }
+    };
+
+    loadTabData('AI_Chats');
+
+    function switchTab(sheetName, btnElement) {
+      currentSheet = sheetName;
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      btnElement.classList.add('active');
+      document.getElementById('searchInput').value = '';
+
+      const cfg = tabConfig[sheetName];
+      document.getElementById('pageTitle').textContent = cfg.title;
+      document.getElementById('th1').textContent = cfg.headers[0];
+      document.getElementById('th2').textContent = cfg.headers[1];
+      document.getElementById('th3').textContent = cfg.headers[2];
+      document.getElementById('th4').textContent = cfg.headers[3];
+      document.getElementById('th5').textContent = cfg.headers[4];
+
+      loadTabData(sheetName);
+    }
+
+    function loadTabData(sheetName) {
+      document.getElementById('tableBody').innerHTML = '<tr><td colspan="5">Fetching CSV from Google Drive...</td></tr>';
+      const url = csvUrls[sheetName];
+
+      Papa.parse(url, {
+        download: true,
+        skipEmptyLines: true,
+        complete: function(results) {
+          const rows = results.data;
+          rows.shift(); // Remove header row
+          allRecords = rows;
+          populateFilterDropdown(rows);
+          renderTable(rows);
+        },
+        error: function(err) {
+          document.getElementById('tableBody').innerHTML = '<tr><td colspan="5">Error loading CSV. Check your published link.</td></tr>';
+        }
+      });
+    }
+
+    function populateFilterDropdown(data) {
+      const select = document.getElementById('categoryFilter');
+      const uniqueValues = [...new Set(data.map(row => row[1]).filter(val => val))];
+      select.innerHTML = `<option value="">All ${tabConfig[currentSheet].headers[1]}s</option>`;
+      uniqueValues.forEach(val => {
+        select.innerHTML += `<option value="${val.toLowerCase()}">${val}</option>`;
+      });
+    }
+
+    function renderTable(list) {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5">No records found.</td></tr>';
+        return;
+      }
+      const linkLabel = tabConfig[currentSheet].linkText;
+
+      list.forEach(row => {
+        const badges = (row[3] || '')
+          .split(',')
+          .map(tag => tag.trim())
+          .filter(tag => tag !== '')
+          .map(tag => `<span class="tag-badge">${tag}</span>`)
+          .join('');
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${row[0] || ''}</td>
+          <td><span class="badge">${row[1] || ''}</span></td>
+          <td>${row[2] || ''}</td>
+          <td>
+            <div class="tag-container">${badges}</div>
+            <small style="color:#94a3b8">${row[5] || ''}</small>
+          </td>
+          <td><a href="${row[4] || '#'}" target="_blank">${linkLabel}</a></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterRecords() {
+      const searchText = document.getElementById('searchInput').value.toLowerCase();
+      const category = document.getElementById('categoryFilter').value.toLowerCase();
+      const filtered = allRecords.filter(row => {
+        const matchesText = row.join(' ').toLowerCase().includes(searchText);
+        const matchesCategory = category === '' || (row[1] || '').toLowerCase() === category;
+        return matchesText && matchesCategory;
+      });
+      renderTable(filtered);
+    }
+  </script>
+</body>
+</html>
