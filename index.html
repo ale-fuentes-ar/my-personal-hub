@@ -101,24 +101,25 @@
       loadTabData(sheetName);
     }
 
-    function loadTabData(sheetName) {
+    async function loadTabData(sheetName) {
       document.getElementById('tableBody').innerHTML = '<tr><td colspan="5">Fetching CSV from Google Drive...</td></tr>';
       const url = csvUrls[sheetName];
 
-      Papa.parse(url, {
-        download: true,
-        skipEmptyLines: true,
-        complete: function(results) {
-          const rows = results.data;
-          rows.shift(); // Remove header row
-          allRecords = rows;
-          populateFilterDropdown(rows);
-          renderTable(rows);
-        },
-        error: function(err) {
-          document.getElementById('tableBody').innerHTML = '<tr><td colspan="5">Error loading CSV. Check your published link.</td></tr>';
-        }
-      });
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP error ' + response.status);
+        const csvText = await response.text();
+
+        const results = Papa.parse(csvText, { skipEmptyLines: true });
+        const rows = results.data;
+        rows.shift(); // Remove header row
+        allRecords = rows;
+        populateFilterDropdown(rows);
+        renderTable(rows);
+      } catch (err) {
+        console.error(err);
+        document.getElementById('tableBody').innerHTML = '<tr><td colspan="5">Error loading CSV. Check console (F12) or published link.</td></tr>';
+      }
     }
 
     function populateFilterDropdown(data) {
